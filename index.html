@@ -4,238 +4,307 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f19" />
-  <title>Vigía Alerta v4</title>
+  <title>VIGÍA ALERTA v4 · Yavirac</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <div class="app-container">
-    <!-- HEADER -->
+<body class="font-md">
+  <!-- PANTALLA DE LOGIN ADMINISTRADOR -->
+  <div id="loginScreen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-badge">ACCESO EXCLUSIVO PERSONAL AUTORIZADO</div>
+      <h1>Sistema Automatizado<br /><span>VIGÍA ALERTA v4</span></h1>
+      <p class="login-note">
+        Por seguridad y privacidad de las cámaras, solo el rol <strong>Administrador</strong> puede supervisar alertas y operar el panel.
+      </p>
+      <form onsubmit="handleLogin(event)">
+        <label>Usuario administrador</label>
+        <input type="text" id="loginUser" value="admin.vigia" required />
+        <label>Clave de acceso (Demo: 1234)</label>
+        <input type="password" id="loginPass" value="1234" required />
+        <p id="loginError" class="error-msg hidden">Credenciales incorrectas. Usa admin.vigia / 1234</p>
+        <button type="submit" class="btn btn-primary full-width">Ingresar como Administrador</button>
+      </form>
+      <div class="yavirac-footer">Proyecto - Metodología de Desarrollo de Software · Yavirac</div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="mainApp" class="app-container hidden">
+    <!-- BARRA SUPERIOR -->
     <header class="top-bar">
-      <div class="brand">
-        <span class="pulse-dot" id="systemDot"></span>
-        <div>
-          <h1>VIGÍA ALERTA <span class="badge-v4">v4</span></h1>
-          <p class="subtitle">Detección Inteligente & Seguridad Perimetral</p>
-        </div>
+      <div>
+        <h1>VIGÍA ALERTA <span class="v-tag">v4</span></h1>
+        <p class="subtitle">Protección inteligente y alerta oportuna para ti</p>
       </div>
-      <div class="status-pill" id="globalStatus">ARMADO</div>
+      <button class="btn btn-lock" onclick="lockSession()">🔒 Bloquear</button>
     </header>
 
-    <!-- ALERTA ACTIVA BANNER -->
-    <section class="alert-banner hidden" id="alertBanner">
-      <div class="alert-header">
-        <span class="alert-icon">🚨</span>
+    <!-- SUB-BARRA DE CONTROLES (ACCESIBILIDAD, TEMA, SONIDO, RELOJ) -->
+    <section class="toolbar">
+      <div class="admin-tag">Admin: <strong>admin.vigia</strong></div>
+      <div class="toolbar-controls">
+        <div class="font-controls" title="Tamaño de letra">
+          <button onclick="setFontSize('sm')" class="font-btn">A</button>
+          <button onclick="setFontSize('md')" class="font-btn active">A</button>
+          <button onclick="setFontSize('lg')" class="font-btn">A</button>
+        </div>
+        <button id="themeBtn" class="chip-btn" onclick="toggleTheme()">☀️ Modo claro</button>
+        <button id="soundBtn" class="chip-btn sound-on" onclick="toggleSound()">🔊 Sonido activado</button>
+      </div>
+      <div class="live-clock" id="liveClock">--:--:--</div>
+    </section>
+
+    <!-- BANNER DE ESTADO / INCIDENTE Y ACCIÓN -->
+    <section id="statusCard" class="status-banner state-normal">
+      <div class="status-top">
         <div>
-          <h2 id="alertTitle">ALERTA DE VIOLENCIA DETECTADA</h2>
-          <p id="alertDesc">Cámara 01 - Zona Principal • Confianza IA: 94.8%</p>
+          <span class="state-pill" id="stateBadge">Vigilando</span>
+          <h2 id="statusTitle">Todo tranquilo</h2>
+          <p id="statusDesc">La cámara está vigilando. No se ha detectado nada raro.</p>
+        </div>
+        <div class="countdown-box">
+          <span id="countdownNum">10</span>
+          <small>segundos</small>
         </div>
       </div>
-      <div class="alert-actions">
-        <button class="btn btn-danger-outline" onclick="deactivateAlert()">Desactivar Sirena</button>
-        <button class="btn btn-white" onclick="triggerManualCall()">Llamar ECU-911</button>
+
+      <!-- MÓDULO: INCIDENTE Y ACCIÓN INMEDIATA -->
+      <div id="incidentActionBox" class="incident-box hidden">
+        <div class="incident-meta" id="incidentMeta">Protocolo de respuesta inmediata requerido</div>
+        <div class="incident-buttons">
+          <button class="btn btn-white" onclick="silenceAlarm()">🔕 Silenciar Alarma</button>
+          <button class="btn btn-call" onclick="openCallModal()">📞 Llamar Ahora</button>
+          <button class="btn btn-dark" onclick="captureEvidence('Evento Activo')">📸 Capturar Evidencia</button>
+        </div>
       </div>
     </section>
 
-    <!-- NAVEGACIÓN POR PESTAÑAS -->
-    <nav class="tabs">
-      <button class="tab-btn active" onclick="switchTab('panel', this)">Panel</button>
-      <button class="tab-btn" onclick="switchTab('camaras', this)">Cámaras</button>
-      <button class="tab-btn" onclick="switchTab('perimetro', this)">Perímetro</button>
-      <button class="tab-btn" onclick="switchTab('privacidad', this)">Privacidad</button>
+    <!-- NAVEGACIÓN PRINCIPAL -->
+    <nav class="nav-tabs">
+      <button class="nav-btn active" onclick="openTab('camaras', this)">📷 Cámaras</button>
+      <button class="nav-btn" onclick="openTab('perimetro', this)">🛡️ Perímetro</button>
+      <button class="nav-btn" onclick="openTab('avisos', this)">📋 Avisos</button>
+      <button class="nav-btn" onclick="openTab('privacidad', this)">🔐 Privacidad</button>
     </nav>
 
-    <!-- TAB 1: PANEL PRINCIPAL -->
-    <main id="tab-panel" class="tab-content active">
-      <!-- ESTADO DE HARDWARE -->
+    <!-- PESTAÑA 1: CÁMARAS + CLAVE DE ACCESO + CONFIGURACIÓN + CAPTURAS -->
+    <main id="tab-camaras" class="tab-pane active">
       <div class="card">
-        <div class="card-title">Estado del Ecosistema (YOLO + Arduino)</div>
-        <div class="hw-grid">
-          <div class="hw-item">
-            <span class="hw-label">Motor IA (YOLO)</span>
-            <span class="hw-val ok">Activo • 30 FPS</span>
+        <div class="card-header">
+          <div>
+            <strong>CAM 01 · Entrada</strong>
+            <span class="cam-sub" id="camTime">--:--:-- · Resolución 1080p</span>
           </div>
-          <div class="hw-item">
-            <span class="hw-label">Nodo Arduino</span>
-            <span class="hw-val ok" id="arduinoStatus">Conectado (COM3)</span>
-          </div>
-          <div class="hw-item">
-            <span class="hw-label">Sirena Física</span>
-            <span class="hw-val" id="sirenStatus">En espera</span>
-          </div>
-          <div class="hw-item">
-            <span class="hw-label">Perímetro</span>
-            <span class="hw-val ok" id="perimQuickStatus">Protegido</span>
+          <div class="cam-actions-top">
+            <button class="btn btn-small" onclick="toggleCamConfig()">⚙️ Configurar</button>
+            <button id="camLockBtn" class="btn btn-primary btn-small" onclick="openCamPinModal()">🔓 Desbloquear</button>
           </div>
         </div>
-      </div>
 
-      <!-- ACCIONES RÁPIDAS -->
-      <div class="card">
-        <div class="card-title">Control de Emergencia y Demo</div>
-        <div class="action-grid">
-          <button class="btn btn-sim" onclick="runDrill()">
-            <span>⚡</span> Botón de Simulacro
-          </button>
-          <button class="btn btn-call" onclick="triggerManualCall()">
-            <span>📞</span> Llamada Manual
-          </button>
-          <button class="btn btn-capture" onclick="takeSnapshot()">
-            <span>📸</span> Tomar Captura
-          </button>
-          <button class="btn btn-panic" onclick="triggerViolenceAlert('Agresión Física Detectada (IA)', 'Cámara 01 - Acceso Norte • Confianza: 96.2%')">
-            <span>🚨</span> Simular Agresión IA
-          </button>
-        </div>
-      </div>
+        <!-- VISOR PROTEGIDO POR CLAVE DE CÁMARA -->
+        <div class="camera-viewport" id="camViewport">
+          <div id="camLockedOverlay" class="cam-locked">
+            <span>🔒</span>
+            <p>Flujo de video protegido por clave de cámara</p>
+            <button class="btn btn-primary" onclick="openCamPinModal()">Ingresar Clave Cámara</button>
+          </div>
 
-      <!-- REGISTRO DE EVENTOS -->
-      <div class="card">
-        <div class="card-title">Bitácora en Tiempo Real</div>
-        <ul class="event-list" id="eventLog">
-          <li><span class="time">18:00</span> Sistema Vigía Alerta v4 inicializado correctamente.</li>
-          <li><span class="time">18:01</span> Modelo YOLOv8 cargado y vinculado a Arduino Nano.</li>
-        </ul>
-      </div>
-    </main>
-
-    <!-- TAB 2: CÁMARAS CON CLAVE -->
-    <section id="tab-camaras" class="tab-content">
-      <div class="card">
-        <div class="card-title">Cámaras en Vivo (Acceso Protegido por PIN)</div>
-        <div class="cam-list">
-          <div class="cam-card">
-            <div class="cam-info">
-              <strong>Cámara 01 - Acceso Principal</strong>
-              <span>Resolución 1080p • Detección Violencia IA</span>
+          <div id="camLiveFeed" class="cam-live hidden">
+            <div class="live-hud">
+              <span class="rec-dot">● EN VIVO</span>
+              <span id="hudMode">IA YOLO: Activa</span>
             </div>
-            <button class="btn btn-primary" onclick="requestCameraAccess('Cámara 01 - Acceso Principal')">Ver Cámara 🔒</button>
-          </div>
-          <div class="cam-card">
-            <div class="cam-info">
-              <strong>Cámara 02 - Patio / Perímetro Sur</strong>
-              <span>Visión Nocturna IR • Sensor Movimiento</span>
+            <div id="yoloBoundingBox" class="yolo-box">
+              <span id="yoloLabel">Sujeto [0.97] · Normal</span>
             </div>
-            <button class="btn btn-primary" onclick="requestCameraAccess('Cámara 02 - Patio / Perímetro Sur')">Ver Cámara 🔒</button>
+            <p class="feed-caption">Aquí se mostrará el video real de la cámara (RTSP / WebRTC).</p>
+            <div class="cam-bottom-bar">
+              <button class="btn btn-capture btn-small" onclick="captureEvidence('CAM 01 · Entrada')">📸 Captura</button>
+              <button class="btn btn-call btn-small" onclick="openCallModal()">📞 Llamada</button>
+              <button class="btn btn-small" onclick="lockCameraFeed()">🔒 Bloquear Vista</button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- VISOR DE CÁMARA DESBLOQUEADO -->
-      <div class="card hidden" id="cameraViewer">
-        <div class="viewer-header">
-          <strong id="activeCamName">Cámara 01</strong>
-          <button class="btn btn-small" onclick="closeCamera()">Cerrar 🔒</button>
-        </div>
-        <div class="video-feed">
-          <div class="rec-badge">● EN VIVO</div>
-          <div class="yolo-box">
-            <span>Persona [0.98] • Estado: Normal</span>
+        <!-- MÓDULO: CONFIGURACIÓN DE CÁMARAS -->
+        <div id="camConfigPanel" class="sub-panel hidden">
+          <h4>⚙️ Configuración de Cámaras</h4>
+          <div class="config-row">
+            <span>Sensibilidad detección violencia (YOLO)</span>
+            <select id="yoloSens" onchange="addLog('Configuración: Sensibilidad IA ajustada a ' + this.value)">
+              <option value="Alta (85%)">Alta (85%)</option>
+              <option value="Media (70%)" selected>Media (70%)</option>
+              <option value="Máxima (95%)">Máxima (95%)</option>
+            </select>
           </div>
-          <p class="feed-placeholder">Transmisión segura encriptada AES-256</p>
-        </div>
-        <div class="viewer-controls">
-          <button class="btn btn-capture" onclick="takeSnapshot()">📸 Capturar Evidencia</button>
-          <button class="btn btn-call" onclick="triggerManualCall()">📞 Llamar Central</button>
+          <div class="config-row">
+            <span>Visión nocturna infrarroja (IR)</span>
+            <input type="checkbox" checked onchange="addLog('Configuración: Visión nocturna IR ' + (this.checked ? 'activada' : 'desactivada'))" />
+          </div>
+          <div class="config-row">
+            <span>Audio bidireccional y sirena local</span>
+            <input type="checkbox" checked onchange="addLog('Configuración: Audio de cámara ' + (this.checked ? 'habilitado' : 'silenciado'))" />
+          </div>
+          <div class="config-row">
+            <span>Cambiar PIN de acceso a cámara</span>
+            <button class="btn btn-small" onclick="changeCamPin()">Cambiar PIN</button>
+          </div>
         </div>
       </div>
 
       <!-- GALERÍA DE CAPTURAS -->
       <div class="card">
-        <div class="card-title">Evidencias Capturadas (<span id="snapCount">0</span>)</div>
-        <div class="snap-list" id="snapList">
-          <p class="empty-text">Aún no se han tomado capturas en esta sesión.</p>
+        <div class="card-header">
+          <strong>📸 Capturas de Evidencia (<span id="captureCount">0</span>)</strong>
+          <button class="btn btn-small" onclick="captureEvidence('Manual rápida')">+ Capturar</button>
+        </div>
+        <div id="capturesList" class="captures-grid">
+          <p class="muted-text">No hay capturas registradas todavía.</p>
         </div>
       </div>
-    </section>
 
-    <!-- TAB 3: SEGURIDAD PERIMETRAL -->
-    <section id="tab-perimetro" class="tab-content">
+      <!-- PANEL DE DEMOSTRACIÓN + SIMULACRO -->
+      <div class="card demo-card">
+        <div class="card-header">
+          <strong>🎛️ Panel de Demostración y Simulacro</strong>
+        </div>
+        <p class="muted-text" style="margin-bottom: 10px;">
+          Para la presentación. Simula el backend / YOLO o activa el simulacro sonoro en este dispositivo.
+        </p>
+        <div class="demo-grid">
+          <button class="btn btn-warn" onclick="setAlertState('gesture')">✋ Detectar gesto de ayuda</button>
+          <button class="btn btn-danger" onclick="setAlertState('violence')">🚨 Detectar violencia</button>
+          <button class="btn btn-sim" onclick="setAlertState('drill')">⚡ Simulacro</button>
+          <button class="btn btn-muted" onclick="setAlertState('nosignal')">📡 Cámara sin señal</button>
+          <button class="btn btn-ok full-span" onclick="setAlertState('normal')">✅ Volver a normal</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- PESTAÑA 2: SEGURIDAD PERIMETRAL -->
+    <section id="tab-perimetro" class="tab-pane">
       <div class="card">
-        <div class="card-title">Zonas de Seguridad Perimetral</div>
-        <div class="zone-item">
-          <div>
-            <strong>Cerco Frontal y Entrada</strong>
-            <p>Sensor infrarrojo + Barrera láser Arduino</p>
-          </div>
-          <label class="switch">
-            <input type="checkbox" checked onchange="toggleZone('Cerco Frontal', this.checked)" />
-            <span class="slider"></span>
-          </label>
+        <div class="card-header">
+          <strong>🛡️ Seguridad Perimetral (Sensores Arduino)</strong>
+          <span class="badge-ok" id="perimGlobalBadge">ACTIVO</span>
         </div>
-        <div class="zone-item">
+        <div class="list-item">
           <div>
-            <strong>Perímetro Posterior</strong>
-            <p>Detección de intrusión nocturna</p>
+            <strong>Zona 01 · Cerco Frontal y Puerta</strong>
+            <p class="muted-text">Barrera infrarroja + sensor magnético Arduino D2</p>
           </div>
-          <label class="switch">
-            <input type="checkbox" checked onchange="toggleZone('Perímetro Posterior', this.checked)" />
-            <span class="slider"></span>
-          </label>
+          <input type="checkbox" checked onchange="togglePerimeter('Zona 01 Frontal', this.checked)" />
         </div>
-        <button class="btn btn-panic full-width" style="margin-top: 14px;" onclick="triggerViolenceAlert('INTRUSIÓN PERIMETRAL DETECTADA', 'Sensor Láser Zona Frontal activado en Arduino')">
-          Simular Cruce de Perímetro
+        <div class="list-item">
+          <div>
+            <strong>Zona 02 · Patio y Acceso Lateral</strong>
+            <p class="muted-text">Detector de movimiento PIR + cruce de línea IA</p>
+          </div>
+          <input type="checkbox" checked onchange="togglePerimeter('Zona 02 Lateral', this.checked)" />
+        </div>
+        <button class="btn btn-danger full-width" style="margin-top: 12px;" onclick="setAlertState('perimeter')">
+          🚨 Simular Intrusión Perimetral
         </button>
       </div>
     </section>
 
-    <!-- TAB 4: PROTECCIÓN DE PRIVACIDAD -->
-    <section id="tab-privacidad" class="tab-content">
+    <!-- PESTAÑA 3: ÚLTIMOS AVISOS, ESTADO DEL EQUIPO Y LLAMADA MANUAL / ECU 911 -->
+    <section id="tab-avisos" class="tab-pane">
+      <!-- TARJETA EMERGENCIAS ECU 911 + LLAMADA MANUAL -->
+      <div class="card emergency-card">
+        <div class="ec-top">
+          <div>
+            <span class="ec-tag">EMERGENCIAS ECUADOR</span>
+            <h3>911 · ECU 911</h3>
+            <p class="muted-text">Línea única de emergencias y respuesta inmediata.</p>
+          </div>
+          <div class="ec-actions">
+            <button class="btn btn-small" onclick="copy911()">📋 Copiar número</button>
+            <button class="btn btn-danger" onclick="openCallModal()">📞 Llamada manual</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ESTADO DEL EQUIPO -->
       <div class="card">
-        <div class="card-title">Protección de Privacidad y Datos</div>
-        <div class="privacy-item">
-          <div>
-            <strong>Difuminado Automático de Rostros</strong>
-            <p>Oculta identidad de terceros cuando no hay alerta activa.</p>
-          </div>
-          <label class="switch">
-            <input type="checkbox" checked onchange="logEvent('Privacidad: Difuminado de rostros ' + (this.checked ? 'activado' : 'desactivado'))" />
-            <span class="slider"></span>
-          </label>
+        <div class="card-header"><strong>⚙️ Estado del Equipo</strong></div>
+        <div class="hw-grid">
+          <div class="hw-box"><span>Módulo IA YOLO</span><strong class="txt-ok">En línea · 30 FPS</strong></div>
+          <div class="hw-box"><span>Placa Arduino</span><strong class="txt-ok">Conectada</strong></div>
+          <div class="hw-box"><span>Sirena Dispositivo</span><strong id="deviceSirenState">Lista (WebAudio)</strong></div>
+          <div class="hw-box"><span>Cámara CAM 01</span><strong id="camHwState" class="txt-ok">Operativa</strong></div>
         </div>
-        <div class="privacy-item">
+      </div>
+
+      <!-- ÚLTIMOS AVISOS -->
+      <div class="card">
+        <div class="card-header"><strong>🕒 Últimos Avisos</strong></div>
+        <ul id="alertsHistory" class="history-list">
+          <li><span>--:--</span> Sistema VIGÍA ALERTA v4 iniciado en modo Administrador.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 4: PROTECCIÓN DE PRIVACIDAD -->
+    <section id="tab-privacidad" class="tab-pane">
+      <div class="card">
+        <div class="card-header"><strong>🔐 Protección de Privacidad</strong></div>
+        <div class="list-item">
           <div>
-            <strong>Procesamiento Local (Edge AI)</strong>
-            <p>El video se analiza localmente sin subir flujo continuo a la nube.</p>
+            <strong>Difuminado automático de rostros</strong>
+            <p class="muted-text">Protege la identidad de terceros mientras no exista alerta.</p>
           </div>
-          <span class="hw-val ok">Activo</span>
+          <input type="checkbox" checked onchange="addLog('Privacidad: Difuminado de rostros ' + (this.checked ? 'activado' : 'desactivado'))" />
         </div>
-        <div class="privacy-item">
+        <div class="list-item">
           <div>
-            <strong>Bloqueo por PIN en Cámaras</strong>
-            <p>PIN actual de demostración: <strong>1234</strong></p>
+            <strong>Procesamiento Edge (Local)</strong>
+            <p class="muted-text">El análisis de video se ejecuta localmente sin exponer datos.</p>
           </div>
-          <span class="hw-val ok">Requerido</span>
+          <span class="badge-ok">Activo</span>
         </div>
-        <button class="btn btn-danger-outline full-width" style="margin-top: 12px;" onclick="purgeLocalData()">
-          🗑️ Borrar Capturas y Registros Locales
+        <div class="list-item">
+          <div>
+            <strong>Bloqueo automático de cámara por PIN</strong>
+            <p class="muted-text">Exige clave cada vez que se accede al flujo en vivo.</p>
+          </div>
+          <span class="badge-ok">Activado</span>
+        </div>
+        <button class="btn btn-danger full-width" style="margin-top: 12px;" onclick="clearPrivateData()">
+          🗑️ Eliminar Historial y Capturas Locales
         </button>
       </div>
     </section>
+
+    <footer class="app-footer">
+      Proyecto - Metodología de Desarrollo de Software (Sesión Administrador) · <strong>Yavirac</strong>
+    </footer>
   </div>
 
-  <!-- MODAL DE CLAVE DE CÁMARA -->
-  <div class="modal-backdrop hidden" id="pinModal">
-    <div class="modal">
-      <h3>Acceso Restringido</h3>
-      <p>Ingresa el PIN de seguridad para visualizar <strong id="modalCamTarget">la cámara</strong> (Demo: <code>1234</code>)</p>
-      <input type="password" id="pinInput" maxlength="4" placeholder="••••" inputmode="numeric" />
-      <p class="error-msg hidden" id="pinError">PIN incorrecto. Intenta con 1234.</p>
-      <div class="modal-actions">
-        <button class="btn btn-small" onclick="closePinModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="verifyPin()">Desbloquear</button>
+  <!-- MODAL: CLAVE DE ACCESO A CÁMARA -->
+  <div id="camPinModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3>🔒 Clave de Acceso a Cámara</h3>
+      <p>Ingresa el PIN para visualizar <strong>CAM 01 · Entrada</strong> (Demo: <code id="pinHint">1234</code>)</p>
+      <input type="password" id="camPinInput" maxlength="4" inputmode="numeric" placeholder="••••" />
+      <p id="camPinError" class="error-msg hidden">Clave incorrecta.</p>
+      <div class="modal-btns">
+        <button class="btn btn-small" onclick="closeCamPinModal()">Cancelar</button>
+        <button class="btn btn-primary" onclick="verifyCamPin()">Desbloquear</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL DE LLAMADA MANUAL -->
-  <div class="modal-backdrop hidden" id="callModal">
-    <div class="modal">
-      <h3>📞 Llamada de Emergencia</h3>
-      <p>Selecciona el contacto o central para iniciar llamada directa:</p>
-      <div class="call-options">
-        <a href="tel:911" class="btn btn-panic full-width" onclick="logEvent('Llamada manual iniciada hacia ECU-911')">🚨 Llamar ECU-911</a>
-        <a href="tel:+593999999999" class="btn btn-primary full-width" onclick="logEvent('Llamada manual iniciada hacia Seguridad / Contacto')">🛡️ Llamar Central de Seguridad</a>
+  <!-- MODAL: LLAMADA MANUAL -->
+  <div id="callModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3>📞 Llamada Manual de Emergencia</h3>
+      <p>Marca directamente desde tu teléfono o ingresa un número de contacto:</p>
+      <a href="tel:911" class="btn btn-danger full-width" onclick="addLog('Llamada manual iniciada al ECU 911')">🚨 Llamar al 911 (ECU 911)</a>
+      <div class="manual-dial">
+        <input type="tel" id="customPhone" placeholder="Ej: 0991234567" />
+        <button class="btn btn-call" onclick="callCustomNumber()">Llamar</button>
       </div>
       <button class="btn btn-small full-width" style="margin-top: 10px;" onclick="closeCallModal()">Cerrar</button>
     </div>
